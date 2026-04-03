@@ -35,7 +35,15 @@ class SpellExecutor {
     if (_notificationsInitialized) return;
     const androidSettings =
         AndroidInitializationSettings('@mipmap/ic_launcher');
-    const initSettings = InitializationSettings(android: androidSettings);
+    const darwinSettings = DarwinInitializationSettings(
+      requestAlertPermission: true,
+      requestBadgePermission: true,
+      requestSoundPermission: true,
+    );
+    const initSettings = InitializationSettings(
+      android: androidSettings,
+      iOS: darwinSettings,
+    );
     await _notifications.initialize(initSettings);
     _notificationsInitialized = true;
   }
@@ -125,7 +133,15 @@ class SpellExecutor {
         importance: Importance.high,
         priority: Priority.high,
       );
-      const details = NotificationDetails(android: androidDetails);
+      const darwinDetails = DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      );
+      const details = NotificationDetails(
+        android: androidDetails,
+        iOS: darwinDetails,
+      );
 
       // Show an immediate "timer started" notification
       await _notifications.show(

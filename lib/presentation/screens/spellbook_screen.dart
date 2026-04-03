@@ -5,6 +5,9 @@ import '../../core/services/iap_service.dart';
 import '../../domain/models/spell.dart';
 import 'package:uuid/uuid.dart';
 
+/// Free tier: maximum number of spells before a paywall is shown (FR-025).
+const int _kFreeSpellLimit = 5;
+
 class SpellbookScreen extends StatefulWidget {
   const SpellbookScreen({super.key});
 
@@ -32,11 +35,71 @@ class _SpellbookScreenState extends State<SpellbookScreen> {
     );
   }
 
+  /// FR-025 — AlertDialog shown when a free user hits the spell limit.
+  Future<void> _showSpellLimitDialog() async {
+    final iap = IAPService.instance;
+    final result = await showDialog<_PaywallAction>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: const Color(0xFF1A1A2E),
+        title: const Text(
+          'VoiceSpell Pro',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        content: const Text(
+          "You've reached the free spell limit. Upgrade to create unlimited spells.",
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, _PaywallAction.cancel),
+            child: const Text('Cancel',
+                style: TextStyle(color: Colors.white54)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, _PaywallAction.restore),
+            child: const Text('Restore',
+                style: TextStyle(color: Colors.white70)),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, _PaywallAction.upgrade),
+            style: FilledButton.styleFrom(backgroundColor: Colors.amber),
+            child: Text(
+              'Upgrade — ${iap.priceString}',
+              style: const TextStyle(
+                  color: Colors.black, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted) return;
+
+    if (result == _PaywallAction.upgrade) {
+      final ok = await iap.purchase();
+      if (ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Premium unlocked!')),
+        );
+      }
+    } else if (result == _PaywallAction.restore) {
+      await iap.restorePurchases();
+    }
+  }
+
   Future<void> _showAddSpellDialog(SpellProvider provider) async {
     final iap = IAPService.instance;
     final totalSpells = provider.totalSpellCount;
 
-    // Free limit: 5 default spells. Custom spells require premium.
+    // FR-025: free users hitting the spell limit see the paywall dialog.
+    if (!iap.isPremium && totalSpells >= _kFreeSpellLimit) {
+      await _showSpellLimitDialog();
+      return;
+    }
+
+    // Non-premium users who somehow have < 5 spells still can't create custom
+    // spells (creation is a premium feature); show the standard paywall.
     if (!iap.isPremium) {
       _showPremiumPaywall();
       return;
@@ -170,14 +233,18 @@ class _SpellbookScreenState extends State<SpellbookScreen> {
                         title: 'Custom Spells',
                         count: provider.customSpells.length,
                       ),
+                      // FR-033: custom spells that are not default can be deleted;
+                      // default spells (isDefault=true) may appear in this list
+                      // only during import and should be toggle-only, not deletable.
                       ...provider.customSpells.map((spell) => _SpellCard(
                             spell: spell,
                             isLocked: false,
                             onToggle: () => provider.toggleEnabled(spell),
                             onEdit: () =>
                                 _showEditSpellDialog(provider, spell),
-                            onDelete: () =>
-                                _confirmDelete(provider, spell),
+                            onDelete: spell.isDefault
+                                ? null
+                                : () => _confirmDelete(provider, spell),
                           )),
                     ],
 
@@ -294,6 +361,32 @@ class _SpellCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // FR-033: a spell that is disabled (but not premium-locked) is greyed out
+    // visually to signal it won't be triggered during voice recognition.
+    final isDisabled = !spell.isEnabled && !isLocked;
+
+    Color nameColor;
+    Color triggerColor;
+    Color iconColor;
+    Color iconBg;
+
+    if (isLocked) {
+      nameColor = Colors.white38;
+      triggerColor = Colors.white24;
+      iconColor = Colors.grey;
+      iconBg = Colors.grey.shade800;
+    } else if (isDisabled) {
+      nameColor = Colors.white30;
+      triggerColor = Colors.white24;
+      iconColor = Colors.white24;
+      iconBg = Colors.grey.shade900;
+    } else {
+      nameColor = Colors.white;
+      triggerColor = const Color(0xFF9B7FFF);
+      iconColor = const Color(0xFF6B4EFF);
+      iconBg = const Color(0xFF6B4EFF).withValues(alpha: 0.3);
+    }
+
     return Card(
       color: const Color(0xFF1A1A2E),
       margin: const EdgeInsets.only(bottom: 10),
@@ -302,19 +395,17 @@ class _SpellCard extends StatelessWidget {
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         leading: CircleAvatar(
-          backgroundColor: isLocked
-              ? Colors.grey.shade800
-              : const Color(0xFF6B4EFF).withValues(alpha: 0.3),
+          backgroundColor: iconBg,
           child: Icon(
             isLocked ? Icons.lock : _actionIcon(spell.actionType),
-            color: isLocked ? Colors.grey : const Color(0xFF6B4EFF),
+            color: iconColor,
             size: 20,
           ),
         ),
         title: Text(
           spell.name,
           style: TextStyle(
-            color: isLocked ? Colors.white38 : Colors.white,
+            color: nameColor,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -324,9 +415,7 @@ class _SpellCard extends StatelessWidget {
             Text(
               '"${spell.triggerPhrase}"',
               style: TextStyle(
-                color: isLocked
-                    ? Colors.white24
-                    : const Color(0xFF9B7FFF),
+                color: triggerColor,
                 fontStyle: FontStyle.italic,
                 fontSize: 13,
               ),
@@ -559,6 +648,10 @@ class _EditSpellDialogState extends State<_EditSpellDialog> {
     );
   }
 }
+
+// ─── Paywall Action ────────────────────────────────────────────────────────
+
+enum _PaywallAction { upgrade, restore, cancel }
 
 // ─── Premium Paywall ───────────────────────────────────────────────────────
 

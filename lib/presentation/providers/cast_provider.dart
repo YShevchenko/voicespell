@@ -5,6 +5,7 @@ import '../../core/services/spell_executor.dart';
 import '../../core/services/iap_service.dart';
 import '../../domain/models/spell.dart';
 import '../../domain/services/haptic_service.dart';
+import 'language_provider.dart';
 
 enum CastState { idle, listening, casting, success, fizzled }
 
@@ -14,6 +15,9 @@ class CastProvider extends ChangeNotifier {
   String? _lastHeardPhrase;
   String? _feedbackMessage;
   Spell? _lastMatchedSpell;
+
+  /// Injected so we can read the user's chosen STT locale.
+  LanguageProvider? languageProvider;
 
   CastState get state => _state;
   String? get lastHeardPhrase => _lastHeardPhrase;
@@ -29,6 +33,7 @@ class CastProvider extends ChangeNotifier {
       notifyListeners();
     } else {
       _clearFeedback();
+      final localeId = languageProvider?.selectedLocaleId;
       await SpeechService.instance.startListening(
         onResult: _handleResult,
         onListeningStarted: () {
@@ -41,6 +46,7 @@ class CastProvider extends ChangeNotifier {
             notifyListeners();
           }
         },
+        localeId: localeId,
       );
     }
   }

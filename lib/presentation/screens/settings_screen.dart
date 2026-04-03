@@ -1,10 +1,74 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/spell_provider.dart';
+import '../providers/language_provider.dart';
 import '../../core/services/iap_service.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
+
+  // ── Language ────────────────────────────────────────────────────────────
+  Widget _buildLanguageSection(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
+    final locales = lang.availableLocales;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SectionTitle('Speech Language'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: locales.isEmpty
+              ? const Text(
+                  'No STT locales available on this device.',
+                  style: TextStyle(color: Colors.white38, fontSize: 13),
+                )
+              : DropdownButtonFormField<String>(
+                  value: locales.any((l) => l.localeId == lang.selectedLocaleId)
+                      ? lang.selectedLocaleId
+                      : locales.first.localeId,
+                  dropdownColor: const Color(0xFF1A1A2E),
+                  decoration: InputDecoration(
+                    labelText: 'Recognition language',
+                    labelStyle: const TextStyle(color: Colors.white54),
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: const BorderSide(color: Colors.white24),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: const BorderSide(color: Color(0xFF6B4EFF)),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    prefixIcon:
+                        const Icon(Icons.language, color: Colors.white54),
+                  ),
+                  style: const TextStyle(color: Colors.white),
+                  icon: const Icon(Icons.arrow_drop_down, color: Colors.white54),
+                  items: locales
+                      .map(
+                        (l) => DropdownMenuItem(
+                          value: l.localeId,
+                          child: Text(
+                            l.name,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 14),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (id) {
+                    if (id != null) {
+                      context.read<LanguageProvider>().setLocale(id);
+                    }
+                  },
+                ),
+        ),
+        const SizedBox(height: 8),
+        const Divider(color: Colors.white12),
+      ],
+    );
+  }
 
   Future<void> _exportSpells(BuildContext context) async {
     final provider = context.read<SpellProvider>();
@@ -89,6 +153,9 @@ class SettingsScreen extends StatelessWidget {
       ),
       body: ListView(
         children: [
+          // ── Language ──────────────────────────────────────────────────
+          _buildLanguageSection(context),
+
           // ── Premium ───────────────────────────────────────────────────
           _SectionTitle('Premium'),
           if (iap.isPremium)

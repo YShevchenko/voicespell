@@ -30,10 +30,21 @@ class SpeechService {
     return _isInitialized;
   }
 
+  /// Returns the list of locales available on this device for STT.
+  /// Returns an empty list if STT is not available or not yet initialized.
+  Future<List<stt.LocaleName>> availableLocales() async {
+    if (!_isInitialized) {
+      final ok = await initialize();
+      if (!ok) return [];
+    }
+    return _speech.locales();
+  }
+
   Future<void> startListening({
     required void Function(String) onResult,
     required void Function() onListeningStarted,
     required void Function() onListeningStopped,
+    String? localeId,
   }) async {
     if (!_isInitialized) {
       final ok = await initialize();
@@ -61,6 +72,7 @@ class SpeechService {
       },
       listenFor: const Duration(seconds: 10),
       pauseFor: const Duration(seconds: 3),
+      localeId: localeId,
       listenOptions: stt.SpeechListenOptions(
         partialResults: false,
         cancelOnError: true,
