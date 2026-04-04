@@ -2,7 +2,7 @@ name: voice_spell
 description: "VoiceSpell - Cast magic spells with your voice to control your phone"
 publish_to: 'none'
 
-version: 1.0.2+2
+version: 1.0.3+3
 
 environment:
   sdk: ^3.6.0
