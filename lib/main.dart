@@ -9,6 +9,7 @@ import 'presentation/screens/cast_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+
   // Pre-load language preference before first frame.
   final languageProvider = LanguageProvider();
   await languageProvider.load();

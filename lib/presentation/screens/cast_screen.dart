@@ -118,72 +118,85 @@ class _CastScreenState extends State<CastScreen>
           body: Stack(
             alignment: Alignment.center,
             children: [
-              // Starfield background
-              const _StarfieldBackground(),
+              // Starfield background - ignores pointer so taps pass through
+              const IgnorePointer(
+                child: _StarfieldBackground(),
+              ),
 
               Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Spacer(flex: 2),
 
-                  // Animated cast orb
-                  GestureDetector(
-                    onTap: () => context.read<CastProvider>().toggleListening(),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // Ripple rings (only when listening)
-                        if (isListening)
-                          AnimatedBuilder(
-                            animation: _rippleController,
-                            builder: (context, _) {
-                              return _RippleRings(
-                                progress: _rippleController.value,
-                                color: stateColor,
-                              );
-                            },
-                          ),
-
-                        // Main orb
-                        AnimatedBuilder(
-                          animation: _pulseAnim,
-                          builder: (context, child) {
-                            final scale =
-                                isListening ? _pulseAnim.value : 1.0;
-                            return Transform.scale(
-                              scale: scale,
-                              child: child,
-                            );
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 300),
-                            width: 180,
-                            height: 180,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(
-                                colors: [
-                                  stateColor,
-                                  stateColor.withValues(alpha: 0.4),
-                                ],
-                                stops: const [0.35, 1.0],
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: stateColor.withValues(alpha: 0.5),
-                                  blurRadius: isListening ? 40 : 20,
-                                  spreadRadius: isListening ? 10 : 2,
+                  // Animated cast orb - wrapped in SizedBox for reliable tap area
+                  SizedBox(
+                    width: 300,
+                    height: 300,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => context.read<CastProvider>().toggleListening(),
+                      child: Center(
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            // Ripple rings (only when listening) - ignore pointer so they don't block taps
+                            if (isListening)
+                              IgnorePointer(
+                                child: AnimatedBuilder(
+                                  animation: _rippleController,
+                                  builder: (context, _) {
+                                    return _RippleRings(
+                                      progress: _rippleController.value,
+                                      color: stateColor,
+                                    );
+                                  },
                                 ),
-                              ],
+                              ),
+
+                            // Main orb
+                            IgnorePointer(
+                              child: AnimatedBuilder(
+                                animation: _pulseAnim,
+                                builder: (context, child) {
+                                  final scale =
+                                      isListening ? _pulseAnim.value : 1.0;
+                                  return Transform.scale(
+                                    scale: scale,
+                                    child: child,
+                                  );
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 300),
+                                  width: 180,
+                                  height: 180,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: RadialGradient(
+                                      colors: [
+                                        stateColor,
+                                        stateColor.withValues(alpha: 0.4),
+                                      ],
+                                      stops: const [0.35, 1.0],
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: stateColor.withValues(alpha: 0.5),
+                                        blurRadius: isListening ? 40 : 20,
+                                        spreadRadius: isListening ? 10 : 2,
+                                      ),
+                                    ],
+                                  ),
+                                  child: Icon(
+                                    isListening ? Icons.mic : Icons.mic_none,
+                                    size: 72,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
                             ),
-                            child: Icon(
-                              isListening ? Icons.mic : Icons.mic_none,
-                              size: 72,
-                              color: Colors.white,
-                            ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
 
